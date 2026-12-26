@@ -48,7 +48,7 @@ export class HUD{
       </div>
       <div class="corner">
         <aside id="timer" hidden>
-          <span id="discipline">Time trial</span><strong id="chrono">00:00.000</strong>
+          <span id="discipline">Passo Alpino Climb</span><strong id="chrono">00:00.000</strong>
           <small id="rival"></small><small id="penalty"></small>
         </aside>
         <div class="quick">
@@ -121,7 +121,7 @@ export class HUD{
       text($('next'),sections[section+1]?.name||finishName)
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
-      text($('discipline'),racing?'Road race':'Time trial')
+      text($('discipline'),racing?'Road race':'Passo Alpino Climb')
       this.root.classList.toggle('inEvent',!!(racing||s.racing))
       this.nextMap=0
     }

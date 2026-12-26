@@ -187,6 +187,7 @@ export class Renderer {
     this.riva=new Riva(habitat,this.u,coast)
     this.scene.add(this.riva.root,this.nature.root,ivy.root,sprigs.root,cascade.root,understory.root)
     this.shadowCamera=new T.OrthographicCamera(-55,55,33,-33,1,238)
+    this.shadowFarCamera=new T.OrthographicCamera(-440,440,264,-264,1,1000)
     this.sunCache=new SunCache()
     this.shadowDepth=new T.MeshDepthMaterial({side:T.DoubleSide})
     this.shadowDepth.colorWrite=false
@@ -482,31 +483,41 @@ export class Renderer {
     if(driving)this.cockpit.update(s,cam,this.car,seated,glance?this.look.angle:0)
   }
   shadow(plan){
-    const u=this.u,c=this.shadowCamera
+    const u=this.u,c=this.shadowCamera,far=this.shadowFarCamera
     this.shadowTex=plan.target
+    this.shadowFarTex=plan.farTarget
     if(plan.first){
       const center=roadPoint(plan.anchor+28,0,3.8)
       const dir=u.sun.value.clone()
       dir.y=mix(.537,.354,u.dusk.value)
       c.position.copy(center).addScaledVector(dir,116)
       c.lookAt(center);c.updateMatrixWorld()
-      snapShadow(c,this.shadowTex.width,this.shadowTex.height)
+      snapShadow(c,plan.target.width,plan.target.height)
       plan.vp.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+      far.position.copy(center).addScaledVector(dir,500)
+      far.lookAt(center);far.updateMatrixWorld()
+      snapShadow(far,plan.farTarget.width,plan.farTarget.height)
+      plan.farVP.multiplyMatrices(far.projectionMatrix,far.matrixWorldInverse)
     }
     const old=this.scene.overrideMaterial,now=u.clock.value
     this.scene.overrideMaterial=this.shadowDepth
     this.sky.visible=false
     u.clock.value=plan.phase
-    this.r.setRenderTarget(this.shadowTex)
-    this.visible(plan.anchor,77,162)
-    c.layers.set(0)
-    this.r.render(this.scene,c)
-    c.layers.set(3)
-    this.nature.selectPass(3)
-    this.scene.overrideMaterial=this.nature.depth
-    this.r.autoClear=false
-    this.r.render(this.scene,c)
-    this.r.autoClear=true
+    for(const [camera,target,back,ahead] of [
+      [c,plan.target,77,162],[far,plan.farTarget,430,460]
+    ]){
+      this.r.setRenderTarget(target)
+      this.visible(plan.anchor,back,ahead)
+      camera.layers.set(0)
+      this.r.render(this.scene,camera)
+      camera.layers.set(3)
+      this.nature.selectPass(3)
+      this.scene.overrideMaterial=this.nature.depth
+      this.r.autoClear=false
+      this.r.render(this.scene,camera)
+      this.r.autoClear=true
+      this.scene.overrideMaterial=this.shadowDepth
+    }
     u.clock.value=now
     this.scene.overrideMaterial=old
     this.sky.visible=true

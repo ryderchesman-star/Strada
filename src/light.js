@@ -25,8 +25,10 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),M=()=>new T.Matrix4(),U=value=>({val
 export class LightRig {
   constructor(textures){
     this.u={...textures,timedRun:U(0),sun:U(V()),keyLight:U(V()),bounce:U(V()),mist:U(V()),
-      shadeVP:U(M()), shadeDepth:U(null), shadePixel:U(1/2048), passId:U(0),
-      shadeLastVP:U(M()), shadeLast:U(null), shadeHistory:U(0),
+      shadeVP:U(M()), shadeFarVP:U(M()), shadeFarLastVP:U(M()),
+      shadeDepth:U(null), shadeLast:U(null), shadeFarDepth:U(null), shadeFarLast:U(null),
+      shadePixel:U(1/2048), shadeFarPixel:U(1/1024), passId:U(0),
+      shadeLastVP:U(M()), shadeHistory:U(0),
       probe:U(null),mirrorMap:U(null), mirrorVP:U(M()),
       terrainReach:U(new T.Vector2(930,467)),
       clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
@@ -84,12 +86,12 @@ export function snapShadow(camera,width,height){
 }
 export const common=/*glsl*/`
 uniform vec3 sun, keyLight, bounce, mist, eyePos, playerPos, playerDir;
-uniform sampler2DShadow shadeDepth,shadeLast;
-uniform mat4 shadeLastVP;
+uniform sampler2DShadow shadeDepth,shadeLast,shadeFarDepth,shadeFarLast;
+uniform mat4 shadeLastVP,shadeFarVP,shadeFarLastVP;
 uniform float shadeHistory;
 uniform sampler2D fields;
 uniform mat4 shadeVP;
-uniform float shadePixel,passId,dusk,clock,rangeShift,under,sight,forest,rainCloud;
+uniform float shadePixel,shadeFarPixel,passId,dusk,clock,rangeShift,under,sight,forest,rainCloud;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 vec3 safeNorm(vec3 x){return x*inversesqrt(max(1.e-8,dot(x,x)));}
@@ -109,28 +111,45 @@ vec3 aerial(vec3 col,vec3 p){
 vec3 ambientLight(vec3 n,vec3 p){
   return bounce*(.847+.306*n.y+.055*n.x)*mix(1.,.452,under);
 }
-float coverageAt(sampler2DShadow atlas,vec3 s){
+float coverageAt(sampler2DShadow atlas,vec3 s,float pixel){
   float g=max(abs(s.x-.5),abs(s.y-.5));
   if(g>.50||s.z<0.||s.z>=1.)return 1.;
   if(passId>.5)return texture(atlas,s);
-  vec2 t=vec2(shadePixel,shadePixel*1.6);
+  vec2 t=vec2(pixel,pixel*1.6);
   vec2 o=vec2(.749,.36);
   // Four hardware-filtered comparison taps at the corners of a rotated grid.
   float a=texture(atlas,s+vec3(o*t,0.));
   a+=texture(atlas,s-vec3(o*t,0.));
-  if(shadePixel>.000635)return mix(a*.5,1.,smoothstep(.405,.50,g));
+  if(pixel>.000635)return mix(a*.5,1.,smoothstep(.405,.50,g));
   a+=texture(atlas,s+vec3(vec2(-o.y,o.x)*t,0.));
   a+=texture(atlas,s-vec3(vec2(-o.y,o.x)*t,0.));
   return mix(a*.25,1.,smoothstep(.405,.50,g));
 }
-float staticShadow(vec3 p){
-  vec3 here=(shadeVP*vec4(p,1.)).xyz*.5+.5;
-  float sunlit=coverageAt(shadeDepth,here);
-  if(shadeHistory>0.){
-    vec3 last=(shadeLastVP*vec4(p,1.)).xyz*.5+.5;
-    sunlit=mix(sunlit,coverageAt(shadeLast,last),shadeHistory);
+float shadowCascade(vec3 p,float farCascade){
+  vec3 here;
+  float sunlit;
+  if(farCascade<.5){
+    here=(shadeVP*vec4(p,1.)).xyz*.5+.5;
+    sunlit=coverageAt(shadeDepth,here,shadePixel);
+    if(shadeHistory>0.){
+      vec3 last=(shadeLastVP*vec4(p,1.)).xyz*.5+.5;
+      sunlit=mix(sunlit,coverageAt(shadeLast,last,shadePixel),shadeHistory);
+    }
+  }else{
+    here=(shadeFarVP*vec4(p,1.)).xyz*.5+.5;
+    sunlit=coverageAt(shadeFarDepth,here,shadeFarPixel);
+    if(shadeHistory>0.){
+      vec3 last=(shadeFarLastVP*vec4(p,1.)).xyz*.5+.5;
+      sunlit=mix(sunlit,coverageAt(shadeFarLast,last,shadeFarPixel),shadeHistory);
+    }
   }
   return sunlit;
+}
+float staticShadow(vec3 p){
+  float cascade=smoothstep(58.,84.,length(p-playerPos));
+  if(cascade<.005)return shadowCascade(p,0.);
+  if(cascade>.995)return shadowCascade(p,1.);
+  return mix(shadowCascade(p,0.),shadowCascade(p,1.),cascade);
 }
 float surfaceLight(vec3 p,vec3 n){
   float sh=staticShadow(p+n*.036+sun*.034);

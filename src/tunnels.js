@@ -1,4 +1,4 @@
-// STRADA • Gallerie del Passo Sera
+// STRADA • Gallerie del Passo Alpino
 // The artist file stores each tunnel against the same survey used for
 // driving. GAL1 encodes the unrolled (lateral, station, height) vertices
 // of those Blender meshes in millimetre-scale fixed point.

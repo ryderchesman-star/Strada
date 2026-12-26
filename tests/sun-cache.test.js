@@ -19,10 +19,14 @@ test('Shadow coverage is continuous across the refresh and only complete maps en
       continue
     }
     const t=plan.target,w=t.width,h=t.height
+    const far=plan.farTarget,fw=far.width,fh=far.height
     assert.notEqual(t.depthTexture,texture)
     assert.equal(w,sizeForLight(scale))
     assert.equal(h*1.6,w)
+    assert.equal(fw,Math.max(512,Math.floor(w/2)))
+    assert.equal(fh,Math.floor(fw*5/8))
     assert.equal(t.depthTexture.compareFunction,T.LessEqualCompare)
+    assert.equal(far.depthTexture.compareFunction,T.LessEqualCompare)
     const [x,y,a,b]=t.scissor.toArray()
     assert.equal(y,0);assert.equal(b,h)
     if(plan.first){
@@ -46,7 +50,10 @@ test('Shadow coverage is continuous across the refresh and only complete maps en
       assert.equal(written.get(t),w)
       assert.equal(u.shadePixel.value,1/w)
       assert.equal(u.shadeDepth.value,t.depthTexture)
+      assert.equal(u.shadeFarPixel.value,1/fw)
+      assert.equal(u.shadeFarDepth.value,far.depthTexture)
       assert.deepEqual(u.shadeVP.value,cache.vp)
+      assert.deepEqual(u.shadeFarVP.value,cache.farVP)
       last=plan.anchor
     }
   }
@@ -103,5 +110,5 @@ test('The previous shadow fades smoothly, including across clock wrap, and never
   assert.equal(frame(221,.72,false,.755),0)
   frame(241,.75)
   assert.equal(frame(242,.78),0)
-  for(const map of c.maps)map.dispose()
+  for(const pair of c.maps){pair.near.dispose();pair.far.dispose()}
 })

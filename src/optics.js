@@ -19,7 +19,8 @@ const vert=/*glsl*/`
 const common=/*glsl*/`
   varying vec2 uv0;
   uniform sampler2D mainColor,zBuffer,accumulated,bright,veil;
-  uniform mat4 worldFlow,bodyFlow,skyFlow;
+  uniform mat4 worldFlow,bodyFlow,skyFlow,heatVP;
+  uniform vec4 heatSpot;
   uniform vec2 px,smallPixel,displayPixel;
   uniform vec4 jitter;
   uniform float dusk,elapsed,carry,shutter,aspect,woods,inside,sampleMix,airQuality;
@@ -223,6 +224,18 @@ const final=/*glsl*/`
   // Exposure spans a fixed fraction of a second. Only the landscape and
   // asphalt streak past the car. Dynamic objects keep their own silhouettes.
   vec3 develop(vec2 uv){
+     // Refract the resolved image around live hot wrecks. The projected
+     // radius falls with depth and a soft radial mask keeps it local.
+     vec4 hotClip=heatVP*vec4(heatSpot.xyz,1.);
+     if(heatSpot.w>.04&&hotClip.w>.2){
+       vec2 hotUV=hotClip.xy/hotClip.w*.5+.5;
+       float radius=clamp(1.7/hotClip.w,.004,.085);
+       vec2 local=(uv-hotUV)/radius;
+       float heat=exp(-dot(local,local)*1.7)*min(1.,heatSpot.w*.18);
+       float phase=uv.y*611.+elapsed*17.3+sin(uv.x*203.+elapsed*6.1)*1.8;
+       vec2 shimmer=vec2(sin(phase),sin(phase*1.37+uv.x*41.))*px;
+       uv=clamp(uv+shimmer*(1.2+2.8*heatSpot.w)*heat,px*.5,1.-px*.5);
+     }
     vec4 sm=texture2D(accumulated,uv);
     vec3 c=sm.rgb;
     vec2 sceneUV=uv-jitter.xy;
@@ -316,10 +329,12 @@ export class Optics{
     this.cycle=0
     const unit=value=>({value})
     this.u={mainColor:unit(target.texture),zBuffer:unit(target.depthTexture),accumulated:unit(this.previous.texture),
-      px:unit(new V2()),displayPixel:unit(new V2()),jitter:unit(new T.Vector4(0,0,0,0)),smallPixel:unit(new V2()),worldFlow:unit(new M()),bodyFlow:unit(new M()),skyFlow:unit(new M()),
+      px:unit(new V2()),displayPixel:unit(new V2()),jitter:unit(new T.Vector4(0,0,0,0)),smallPixel:unit(new V2()),worldFlow:unit(new M()),bodyFlow:unit(new M()),skyFlow:unit(new M()),heatVP:unit(new M()),heatSpot:u.crashLight,
       localAir:unit(this.localAir.texture),previousAir:unit(this.previousAir.texture),airPixel:unit(new V2()),
       clipNear:unit(.2),clipFar:unit(6600),viewExtent:unit(new V2()),lightView:unit(new V3()),viewToLight:unit(new M()),
-      shadeDepth:u.shadeDepth,shadeLast:u.shadeLast,shadeHistory:u.shadeHistory,viewToPreviousLight:unit(new M()),
+      shadeDepth:u.shadeDepth,shadeLast:u.shadeLast,shadeFarDepth:u.shadeFarDepth,shadeFarLast:u.shadeFarLast,
+      shadeVP:u.shadeVP,shadeLastVP:u.shadeLastVP,shadeFarVP:u.shadeFarVP,shadeFarLastVP:u.shadeFarLastVP,
+      shadePixel:u.shadePixel,shadeFarPixel:u.shadeFarPixel,shadeHistory:u.shadeHistory,viewToPreviousLight:unit(new M()),
       weatherRain:u.rainCloud,framePhase:unit(0),airQuality:unit(1),viewShift:unit(new V2()),canopySample:u.canopySample??unit(new V2()),
       bright:unit(this.light.texture),veil:unit(this.scatter.texture),dusk:u.dusk,elapsed:u.clock,inside:u.under,
       aperture:unit(new T.Vector4()),sampleMix:unit(0),carry:unit(0),shutter:unit(0),woods:u.forest,aspect:unit(1),lightUV:unit(new V3())}
@@ -394,6 +409,7 @@ export class Optics{
     const proximity=-v.z
     v.applyMatrix4(cam.projectionMatrix)
     v.set(v.x*.5+.5,v.y*.5+.5,proximity)
+    u.heatVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
     const vp=this.projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
     const inv=this.tmp.copy(vp).invert()
     u.carry.value=continuous?clamp(.798-3.23*Math.max(0,dt-1/60),.46,.798):u.sampleMix.value

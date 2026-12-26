@@ -1,4 +1,4 @@
-// Passo Sera tachometer. All markings, including the red line, refer to
+// Passo Alpino tachometer. All markings, including the red line, refer to
 // this car's actual limiter. The speed numerals are single-stroke outlines.
 export const startAngle=-126
 export const sweep=252

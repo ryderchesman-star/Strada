@@ -307,7 +307,7 @@ test('The timing board shows the correct sectors, keeps the old rival and restor
   a.action('pause')
   await m.act('splits')
   const row=document.querySelector('tbody tr').textContent
-  assert(row.includes('Passo delle Aquile')&&row.includes('mph'))
+  assert(row.includes('Passo Alpino')&&row.includes('mph'))
   assert.equal(document.querySelectorAll('tbody tr').length,1)
   assert.deepEqual(a.sectors.best,reopened.sectors.best.map((b,i)=>i===1?a.sectors.best[1]:b))
   uniqueIds()
@@ -332,7 +332,7 @@ test('Saved drives resume at rest without overriding the car, time trials or a n
   assert(document.querySelector('[data-action=bookmark]').textContent.includes('2.8 mi'))
   await b.menu.act('route')
   await b.menu.act('bookmark')
-  assert(b.menu.root.textContent.includes('Bosco Verde'))
+  assert(b.menu.root.textContent.includes('Bosco dei Larici'))
   await b.menu.act('bookmarkNow')
   assert(!b.menu.page)
   assert.equal(b.state.d,4512)
@@ -423,7 +423,7 @@ test('The three garage orders persist independently, with both directions and pe
   assert.deepEqual(new Strada().prefs.designs,[[1,2,1],[0,0,0],[3,2,1]])
 })
 test('Paint, trim and wheel preferences reject malformed storage fields',()=>{
-  saved.set('strada-passo-sera-1',JSON.stringify({paints:['map',null,7],designs:[[2,1,-1],{},['2',100,2]]}))
+  saved.set('project-alpine-passo-alpino-1',JSON.stringify({paints:['map',null,7],designs:[[2,1,-1],{},['2',100,2]]}))
   const p=new Strada().prefs
   assert.deepEqual(p.paints,[lineup[0].tint,lineup[1].tint,7])
   assert.deepEqual(p.designs,[[2,1,0],[0,0,0],[0,0,2]])

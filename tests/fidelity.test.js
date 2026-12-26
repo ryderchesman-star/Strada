@@ -24,7 +24,7 @@ test('Manual quality advances optical and geometric distance independently of th
     assert.equal(plan.target.height%2,0)
     assert(q.forest+14<q.ahead&&q.stone+28<q.forest)
     assert(q.limbs+2<q.crown*.59-3.7)
-    for(const t of c.maps)t.dispose()
+    for(const pair of c.maps){pair.near.dispose();pair.far.dispose()}
   }
 })
 test('Adaptive resolution remains responsive on a pixel-capped Retina display',()=>{
